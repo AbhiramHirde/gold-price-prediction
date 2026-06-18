@@ -1,0 +1,267 @@
+{% extends "base.html" %}
+{% block title %}Predict — GoldML{% endblock %}
+
+{% block content %}
+<div class="container-xl py-5">
+
+  <!-- Header -->
+  <div class="section-header mb-5">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="/">Home</a></li>
+        <li class="breadcrumb-item active">Predict Gold Price</li>
+      </ol>
+    </nav>
+    <h2 class="fw-bold">Gold Price Prediction</h2>
+    <p class="text-muted">Enter market values below. Our Random Forest model (R² = 99%) will predict the GLD price.</p>
+  </div>
+
+  <div class="row g-5 justify-content-center">
+
+    <!-- ── Input Form ──────────────────────────────────────────────────── -->
+    <div class="col-lg-5">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header card-header-gold">
+          <i class="bi bi-input-cursor-text me-2"></i>Enter Market Indicators
+        </div>
+        <div class="card-body p-4">
+
+          <div class="alert alert-info border-0 small mb-4">
+            <i class="bi bi-info-circle me-2"></i>
+            <strong>Note:</strong> EUR/USD is excluded from prediction as it showed low correlation
+            with GLD in EDA. Only SPX, USO, and SLV are used.
+          </div>
+
+          <form method="POST" action="{{ url_for('predict') }}" id="predictForm">
+
+            <!-- SPX -->
+            <div class="mb-4">
+              <label class="form-label fw-semibold" for="SPX">
+                <span class="feature-dot bg-primary"></span> SPX — S&P 500 Index
+              </label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-graph-up"></i></span>
+                <input type="number" step="any" id="SPX" name="SPX"
+                       class="form-control form-control-lg"
+                       placeholder="e.g. 1500.00"
+                       value="{{ form_data.get('SPX', '') }}"
+                       required>
+              </div>
+              <div class="form-text">Typical range: 700 – 4800</div>
+            </div>
+
+            <!-- USO -->
+            <div class="mb-4">
+              <label class="form-label fw-semibold" for="USO">
+                <span class="feature-dot bg-danger"></span> USO — US Oil Fund ETF
+              </label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-droplet"></i></span>
+                <input type="number" step="any" id="USO" name="USO"
+                       class="form-control form-control-lg"
+                       placeholder="e.g. 35.00"
+                       value="{{ form_data.get('USO', '') }}"
+                       required>
+              </div>
+              <div class="form-text">Typical range: 8 – 120</div>
+            </div>
+
+            <!-- SLV -->
+            <div class="mb-4">
+              <label class="form-label fw-semibold" for="SLV">
+                <span class="feature-dot bg-success"></span> SLV — iShares Silver Trust
+              </label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-currency-exchange"></i></span>
+                <input type="number" step="any" id="SLV" name="SLV"
+                       class="form-control form-control-lg"
+                       placeholder="e.g. 15.00"
+                       value="{{ form_data.get('SLV', '') }}"
+                       required>
+              </div>
+              <div class="form-text">Typical range: 5 – 50</div>
+            </div>
+
+            <button type="submit" class="btn btn-gold btn-lg w-100 mt-2" id="predictBtn">
+              <i class="bi bi-lightning-fill me-2"></i>Predict Gold Price
+            </button>
+
+          </form>
+
+          <!-- Quick fill examples -->
+          <div class="mt-4">
+            <p class="small text-muted mb-2 fw-semibold">Quick fill examples:</p>
+            <div class="d-flex gap-2 flex-wrap">
+              <button class="btn btn-sm btn-outline-secondary quick-fill"
+                      data-spx="1500" data-uso="78" data-slv="15">
+                2008 Values
+              </button>
+              <button class="btn btn-sm btn-outline-secondary quick-fill"
+                      data-spx="2800" data-uso="12" data-slv="14">
+                2020 Values
+              </button>
+              <button class="btn btn-sm btn-outline-secondary quick-fill"
+                      data-spx="4200" data-uso="95" data-slv="25">
+                2022 Values
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Result Panel ─────────────────────────────────────────────────── -->
+    <div class="col-lg-5">
+
+      {% if error %}
+      <div class="alert alert-danger border-0 shadow-sm">
+        <i class="bi bi-exclamation-triangle me-2"></i>{{ error }}
+      </div>
+      {% endif %}
+
+      {% if prediction is not none %}
+      <!-- Prediction Result -->
+      <div class="card border-0 shadow prediction-result mb-4">
+        <div class="card-body p-5 text-center">
+          <div class="prediction-icon mb-3">🥇</div>
+          <p class="text-muted mb-1 small fw-semibold text-uppercase tracking-wide">Predicted GLD Price</p>
+          <div class="prediction-value">${{ prediction }}</div>
+          <div class="prediction-label text-muted">USD per share (ETF)</div>
+
+          <hr class="my-4">
+
+          <div class="row text-center g-3">
+            <div class="col-4">
+              <div class="small text-muted">SPX</div>
+              <div class="fw-bold">{{ form_data.SPX }}</div>
+            </div>
+            <div class="col-4">
+              <div class="small text-muted">USO</div>
+              <div class="fw-bold">{{ form_data.USO }}</div>
+            </div>
+            <div class="col-4">
+              <div class="small text-muted">SLV</div>
+              <div class="fw-bold">{{ form_data.SLV }}</div>
+            </div>
+          </div>
+
+          <div class="mt-4 p-3 bg-light rounded-3 text-start">
+            <div class="small fw-semibold mb-2"><i class="bi bi-cpu me-1"></i>Model Used</div>
+            <div class="small text-muted">
+              <strong>Random Forest Regressor</strong> — Best model with R² = 99.0%,
+              RMSE = 2.34 USD on the test set.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Gauge chart -->
+      <div class="card border-0 shadow-sm">
+        <div class="card-header card-header-gold">
+          <i class="bi bi-speedometer2 me-2"></i>Price Context
+        </div>
+        <div class="card-body p-4">
+          <canvas id="gaugeChart" height="160"></canvas>
+          <p class="text-center small text-muted mt-2">
+            Historical GLD range: $65 – $195 (2008–present)
+          </p>
+        </div>
+      </div>
+
+      {% else %}
+
+      <!-- Placeholder when no prediction yet -->
+      <div class="card border-0 shadow-sm text-center p-5 h-100 d-flex flex-column justify-content-center">
+        <div class="placeholder-icon mb-4">📊</div>
+        <h5 class="fw-bold text-muted">Your prediction will appear here</h5>
+        <p class="text-muted small">Fill in the market values on the left and click <strong>Predict</strong>.</p>
+        <hr>
+        <div class="text-start small text-muted">
+          <p class="mb-2 fw-semibold">How it works:</p>
+          <ol class="ps-3">
+            <li>Your inputs are passed to the trained Random Forest model</li>
+            <li>The model uses patterns learned from 2008–2018 GLD data</li>
+            <li>Predicted GLD price is returned in milliseconds</li>
+          </ol>
+        </div>
+      </div>
+
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- ── Feature Info Cards ─────────────────────────────────────────────── -->
+  <div class="row g-4 mt-4">
+    <div class="col-12">
+      <h5 class="fw-bold mb-3">About the Features</h5>
+    </div>
+    {% set feats = [
+      ('bi-graph-up', 'bg-primary', 'SPX', 'S&P 500 Index', 'Tracks the 500 largest US-listed companies. Inversely correlated with gold — when equities fall, investors flee to gold.'),
+      ('bi-droplet', 'bg-danger', 'USO', 'US Oil Fund ETF', 'Tracks crude oil prices. Oil and gold often move together as inflation hedges, though the relationship is complex.'),
+      ('bi-currency-exchange', 'bg-success', 'SLV', 'iShares Silver Trust', 'Strongest predictor of GLD (correlation ~0.87). Silver and gold are both precious metals driven by similar macro factors.'),
+    ] %}
+    {% for icon, color, code, name, desc in feats %}
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body p-4">
+          <div class="d-flex align-items-center gap-3 mb-3">
+            <div class="feature-icon-lg {{ color }} bg-opacity-10 text-{{ color.replace('bg-','') }} rounded-3 p-3">
+              <i class="bi {{ icon }} fs-5"></i>
+            </div>
+            <div>
+              <div class="fw-bold">{{ code }}</div>
+              <div class="small text-muted">{{ name }}</div>
+            </div>
+          </div>
+          <p class="text-muted small mb-0">{{ desc }}</p>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Quick fill buttons
+document.querySelectorAll('.quick-fill').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.getElementById('SPX').value = btn.dataset.spx;
+    document.getElementById('USO').value = btn.dataset.uso;
+    document.getElementById('SLV').value = btn.dataset.slv;
+  });
+});
+
+// Gauge / bar context chart
+{% if prediction is not none %}
+const pred = {{ prediction }};
+const MIN_GLD = 65, MAX_GLD = 195;
+const pct = Math.min(100, Math.max(0, (pred - MIN_GLD) / (MAX_GLD - MIN_GLD) * 100));
+
+new Chart(document.getElementById('gaugeChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Historical Min', 'Predicted GLD', 'Historical Max'],
+    datasets: [{
+      data: [MIN_GLD, pred, MAX_GLD],
+      backgroundColor: ['#6b728088', '#f5a62399', '#6b728088'],
+      borderColor:     ['#6b7280',   '#f5a623',   '#6b7280'],
+      borderWidth: 2, borderRadius: 6,
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: {display: false},
+      tooltip: {callbacks: {label: ctx => `$${ctx.parsed.y.toFixed(2)}`}}
+    },
+    scales: {
+      y: {beginAtZero: false, min: 50, title: {display: true, text: 'USD'}}
+    }
+  }
+});
+{% endif %}
+</script>
+{% endblock %}
